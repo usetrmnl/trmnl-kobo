@@ -23,8 +23,9 @@ SuspendOnce() {
     suspend_seconds=$1
 
     ./scripts/log.sh "Enable suspend state" "DEBUG"
-    echo 1 >/sys/power/state-extended >>/tmp/debug.log 2>&1
-    if [ $? -eq 0 ]; then
+    # Log errors without redirecting the value meant for sysfs.
+    if echo 1 2>>/tmp/debug.log >/sys/power/state-extended &&
+       [ "$(cat /sys/power/state-extended 2>>/tmp/debug.log)" = 1 ]; then
         ./scripts/log.sh "Enabled suspend state ok" "DEBUG"
     else
         ./scripts/log.sh "Enable suspend state failed" "WARN"
@@ -69,14 +70,15 @@ SuspendOnce() {
         else
             ./scripts/log.sh "Suspend to mem failed" "DEBUG"
         fi
+    fi
 
-        ./scripts/log.sh "Disable suspend state" "DEBUG"
-        echo 0 >/sys/power/state-extended >>/tmp/debug.log 2>&1
-        if [ $? -eq 0 ]; then
-            ./scripts/log.sh "Disabled suspend state ok" "DEBUG"
-        else
-            ./scripts/log.sh "Disable suspend state failed" "WARN"
-        fi
+    # Clear the extended flag after either suspend path, before Wi-Fi can restart.
+    ./scripts/log.sh "Disable suspend state" "DEBUG"
+    if echo 0 2>>/tmp/debug.log >/sys/power/state-extended &&
+       [ "$(cat /sys/power/state-extended 2>>/tmp/debug.log)" = 0 ]; then
+        ./scripts/log.sh "Disabled suspend state ok" "DEBUG"
+    else
+        ./scripts/log.sh "Disable suspend state failed" "WARN"
     fi
 }
 
